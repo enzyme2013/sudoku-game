@@ -9,8 +9,10 @@ interface ControlsProps {
   hintsRemaining: number;
   canUndo: boolean;
   canRedo: boolean;
+  numberCounts: Record<number, number>; // 每个数字在棋盘上的出现次数
   onNumberClick: (num: CellValue) => void;
   onToggleNoteMode: () => void;
+  onAutoFillNotes: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onHint: () => void;
@@ -22,8 +24,10 @@ export default function Controls({
   hintsRemaining,
   canUndo,
   canRedo,
+  numberCounts,
   onNumberClick,
   onToggleNoteMode,
+  onAutoFillNotes,
   onUndo,
   onRedo,
   onHint,
@@ -35,15 +39,23 @@ export default function Controls({
     <div className="flex flex-col gap-4">
       {/* 数字键盘 */}
       <div className="grid grid-cols-3 gap-2">
-        {numbers.map(num => (
-          <button
-            key={num}
-            onClick={() => onNumberClick(num)}
-            className="w-16 h-16 text-2xl font-semibold bg-white border-2 border-gray-300 rounded-lg hover:bg-blue-50 hover:border-blue-400 transition-colors"
-          >
-            {num}
-          </button>
-        ))}
+        {numbers.map(num => {
+          const isFilled = numberCounts[num] >= 9;
+          return (
+            <button
+              key={num}
+              onClick={() => onNumberClick(num)}
+              disabled={isFilled}
+              className={`w-16 h-16 text-2xl font-semibold rounded-lg transition-colors ${
+                isFilled
+                  ? 'bg-gray-200 text-gray-400 border-2 border-gray-300 cursor-not-allowed'
+                  : 'bg-white border-2 border-gray-300 hover:bg-blue-50 hover:border-blue-400'
+              }`}
+            >
+              {num}
+            </button>
+          );
+        })}
       </div>
 
       {/* 删除按钮 */}
@@ -75,6 +87,14 @@ export default function Controls({
           提示 ({hintsRemaining})
         </button>
       </div>
+
+      {/* 自动填入笔记 */}
+      <button
+        onClick={onAutoFillNotes}
+        className="w-full h-12 bg-indigo-500 text-white rounded-lg font-medium hover:bg-indigo-600 transition-colors"
+      >
+        ✏️ 自动填入笔记
+      </button>
 
       {/* 撤销/重做 */}
       <div className="grid grid-cols-2 gap-2">

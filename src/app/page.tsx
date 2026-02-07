@@ -48,14 +48,39 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.isComplete]);
 
+  // 错误动画结束后清除 shakingCell
+  useEffect(() => {
+    if (state.shakingCell) {
+      const timer = setTimeout(() => {
+        dispatch({ type: 'CLEAR_SHAKING_CELL' });
+      }, 600); // 动画持续时间
+      return () => clearTimeout(timer);
+    }
+  }, [state.shakingCell, dispatch]);
+
   // 单元格点击处理
   const handleCellClick = (row: number, col: number) => {
-    dispatch({ type: 'SELECT_CELL', row, col });
+    // 如果点击的是已选中的单元格，则取消选中
+    if (
+      state.selectedCell &&
+      state.selectedCell.row === row &&
+      state.selectedCell.col === col
+    ) {
+      dispatch({ type: 'DESELECT_CELL' });
+    } else {
+      dispatch({ type: 'SELECT_CELL', row, col });
+    }
   };
 
   // 数字输入处理
   const handleNumberInput = (num: CellValue) => {
-    if (!state.selectedCell) return;
+    if (!state.selectedCell) {
+      // 没有选中单元格时，高亮显示该数字
+      if (num !== null) {
+        dispatch({ type: 'HIGHLIGHT_NUMBER', number: num });
+      }
+      return;
+    }
 
     const { row, col } = state.selectedCell;
 
@@ -74,16 +99,57 @@ export default function Home() {
     dispatch({ type: 'USE_HINT', row, col });
   };
 
+  // 自动填入笔记
+  const handleAutoFillNotes = () => {
+    dispatch({ type: 'AUTO_FILL_NOTES' });
+  };
+
+  // 统计每个数字在棋盘上出现的次数
+  const getNumberCounts = (): Record<number, number> => {
+    const counts: Record<number, number> = {
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+      5: 0,
+      6: 0,
+      7: 0,
+      8: 0,
+      9: 0,
+    };
+
+    state.board.forEach(row => {
+      row.forEach(cell => {
+        if (cell.value !== null) {
+          counts[cell.value]++;
+        }
+      });
+    });
+
+    return counts;
+  };
+
+  const numberCounts = getNumberCounts();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="flex flex-col items-center gap-8">
         {/* 标题 & 计时器 */}
         <div className="flex flex-col items-center gap-4">
           <h1 className="text-5xl font-bold text-gray-800">数独游戏</h1>
-          <Timer
-            formattedTime={timer.formattedTime}
-            isRunning={timer.isRunning}
-          />
+          <div className="flex gap-4">
+            <Timer
+              formattedTime={timer.formattedTime}
+              isRunning={timer.isRunning}
+            />
+            {/* 错误计数 */}
+            <div className="flex items-center gap-3 px-6 py-3 bg-white border-2 border-gray-300 rounded-lg">
+              <span className="text-2xl">❌</span>
+              <span className="text-2xl font-mono font-semibold text-gray-800">
+                {state.errorCount || 0}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* 难度选择 */}
@@ -97,6 +163,8 @@ export default function Home() {
           <Board
             board={state.board}
             selectedCell={state.selectedCell}
+            highlightedNumber={state.highlightedNumber}
+            shakingCell={state.shakingCell}
             onCellClick={handleCellClick}
             onNumberInput={handleNumberInput}
           />
@@ -106,8 +174,10 @@ export default function Home() {
             hintsRemaining={state.hintsRemaining}
             canUndo={state.historyIndex > 0}
             canRedo={state.historyIndex < state.history.length - 1}
+            numberCounts={numberCounts}
             onNumberClick={handleNumberInput}
             onToggleNoteMode={() => dispatch({ type: 'TOGGLE_NOTE_MODE' })}
+            onAutoFillNotes={handleAutoFillNotes}
             onUndo={() => dispatch({ type: 'UNDO' })}
             onRedo={() => dispatch({ type: 'REDO' })}
             onHint={handleHint}
@@ -126,13 +196,17 @@ export default function Home() {
                 用时:{' '}
                 <span className="font-semibold">{timer.formattedTime}</span>
               </p>
-              <p className="text-lg text-gray-600 mb-6">
+              <p className="text-lg text-gray-600 mb-2">
                 难度:{' '}
                 {selectedDifficulty === Difficulty.EASY
                   ? '简单'
                   : selectedDifficulty === Difficulty.MEDIUM
                     ? '中等'
                     : '困难'}
+              </p>
+              <p className="text-lg text-gray-600 mb-6">
+                错误次数:{' '}
+                <span className="font-semibold">{state.errorCount}</span>
               </p>
               <button
                 onClick={() => startNewGame(selectedDifficulty)}
