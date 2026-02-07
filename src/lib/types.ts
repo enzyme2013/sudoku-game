@@ -24,8 +24,11 @@ export interface GameState {
   history: Board[]; // 操作历史
   historyIndex: number; // 当前历史指针
   selectedCell: { row: number; col: number } | null;
+  highlightedNumber: number | null; // 高亮的数字（点击右侧按钮时）
+  shakingCell: { row: number; col: number } | null; // 显示错误动画的单元格
   noteMode: boolean; // 笔记模式开关
   hintsRemaining: number; // 剩余提示次数
+  errorCount: number; // 错误计数
   isComplete: boolean; // 游戏是否完成
 }
 
@@ -42,6 +45,10 @@ export type GameAction =
     }
   | { type: 'USE_HINT'; row: number; col: number }
   | { type: 'SELECT_CELL'; row: number; col: number }
+  | { type: 'DESELECT_CELL' }
+  | { type: 'HIGHLIGHT_NUMBER'; number: number | null }
+  | { type: 'CLEAR_SHAKING_CELL' }
+  | { type: 'AUTO_FILL_NOTES' }
   | { type: 'TOGGLE_NOTE_MODE' }
   | { type: 'CHECK_ERRORS' }
   | { type: 'CHECK_COMPLETION' };

@@ -7,6 +7,8 @@ import {
   cloneBoardWithCells,
   checkBoardErrors,
   isBoardComplete,
+  autoFillNotes,
+  updateNotesAfterFill,
 } from '@/lib/utils';
 
 const initialState: GameState = {
@@ -16,8 +18,11 @@ const initialState: GameState = {
   history: [],
   historyIndex: -1,
   selectedCell: null,
+  highlightedNumber: null,
+  shakingCell: null,
   noteMode: false,
   hintsRemaining: HINTS_PER_DIFFICULTY[Difficulty.MEDIUM],
+  errorCount: 0,
   isComplete: false,
 };
 
@@ -32,8 +37,11 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         history: [action.puzzle],
         historyIndex: 0,
         selectedCell: null,
+        highlightedNumber: null,
+        shakingCell: null,
         noteMode: false,
         hintsRemaining: HINTS_PER_DIFFICULTY[action.difficulty],
+        errorCount: 0,
         isComplete: false,
       };
     }
@@ -42,9 +50,29 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       const { row, col, value } = action;
       if (state.board[row][col].isGiven) return state;
 
-      const newBoard = cloneBoardWithCells(state.board);
+      // 检测错误：填入数字且与正确答案不匹配
+      const isError = value !== null && value !== state.solution[row][col];
+      let newErrorCount = state.errorCount || 0;
+
+      if (isError) {
+        // 错误情况：增加计数，触发动画，不保存数字
+        newErrorCount++;
+        return {
+          ...state,
+          shakingCell: { row, col },
+          errorCount: newErrorCount,
+        };
+      }
+
+      // 正确情况：保存数字
+      let newBoard = cloneBoardWithCells(state.board);
       newBoard[row][col].value = value;
       newBoard[row][col].notes.clear(); // 填入数字后清除笔记
+
+      // 如果填入数字（非删除），自动更新相关格子的候选数
+      if (value !== null) {
+        newBoard = updateNotesAfterFill(newBoard, row, col, value);
+      }
 
       const boardWithErrors = checkBoardErrors(newBoard);
       const isComplete = isBoardComplete(boardWithErrors, state.solution);
@@ -58,6 +86,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         board: boardWithErrors,
         history: newHistory,
         historyIndex: newHistory.length - 1,
+        shakingCell: null,
         isComplete,
       };
     }
@@ -117,9 +146,13 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.board[row][col].isGiven || state.board[row][col].value !== null)
         return state;
 
-      const newBoard = cloneBoardWithCells(state.board);
-      newBoard[row][col].value = state.solution[row][col] as CellValue;
+      let newBoard = cloneBoardWithCells(state.board);
+      const hintValue = state.solution[row][col] as CellValue;
+      newBoard[row][col].value = hintValue;
       newBoard[row][col].notes.clear();
+
+      // 自动更新相关格子的候选数
+      newBoard = updateNotesAfterFill(newBoard, row, col, hintValue as number);
 
       const boardWithErrors = checkBoardErrors(newBoard);
       const isComplete = isBoardComplete(boardWithErrors, state.solution);
@@ -141,6 +174,29 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         selectedCell: { row: action.row, col: action.col },
+        highlightedNumber: null, // 选中单元格时清除数字高亮
+      };
+    }
+
+    case 'DESELECT_CELL': {
+      return {
+        ...state,
+        selectedCell: null,
+        highlightedNumber: null,
+      };
+    }
+
+    case 'HIGHLIGHT_NUMBER': {
+      return {
+        ...state,
+        highlightedNumber: action.number,
+      };
+    }
+
+    case 'CLEAR_SHAKING_CELL': {
+      return {
+        ...state,
+        shakingCell: null,
       };
     }
 
@@ -148,6 +204,13 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         noteMode: !state.noteMode,
+      };
+    }
+
+    case 'AUTO_FILL_NOTES': {
+      return {
+        ...state,
+        board: autoFillNotes(state.board),
       };
     }
 

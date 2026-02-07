@@ -9,6 +9,8 @@ import Cell from './Cell';
 interface BoardProps {
   board: BoardType;
   selectedCell: { row: number; col: number } | null;
+  highlightedNumber: number | null; // 高亮的数字（点击右侧按钮时）
+  shakingCell: { row: number; col: number } | null; // 显示错误动画的单元格
   onCellClick: (row: number, col: number) => void;
   onNumberInput: (num: CellValue) => void;
 }
@@ -16,6 +18,8 @@ interface BoardProps {
 export default function Board({
   board,
   selectedCell,
+  highlightedNumber,
+  shakingCell,
   onCellClick,
   onNumberInput,
 }: BoardProps) {
@@ -56,18 +60,34 @@ export default function Board({
 
   // 计算高亮单元格
   const highlightedCells = new Set<string>();
+  const sameNumberCells = new Set<string>();
+
+  // 确定要高亮的数字（选中单元格的数字 或 右侧按钮点击的数字）
+  let numberToHighlight: number | null = null;
+
   if (selectedCell) {
     const selectedValue = board[selectedCell.row][selectedCell.col].value;
+    numberToHighlight = selectedValue;
 
     for (let i = 0; i < 9; i++) {
       for (let j = 0; j < 9; j++) {
-        // 同行、同列或同数字高亮
-        if (
-          i === selectedCell.row ||
-          j === selectedCell.col ||
-          (selectedValue !== null && board[i][j].value === selectedValue)
-        ) {
+        // 同行、同列高亮
+        if (i === selectedCell.row || j === selectedCell.col) {
           highlightedCells.add(`${i},${j}`);
+        }
+      }
+    }
+  } else if (highlightedNumber !== null) {
+    // 没有选中单元格但点击了右侧数字按钮
+    numberToHighlight = highlightedNumber;
+  }
+
+  // 标记所有相同数字的单元格（绿色边框）
+  if (numberToHighlight !== null) {
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        if (board[i][j].value === numberToHighlight) {
+          sameNumberCells.add(`${i},${j}`);
         }
       }
     }
@@ -87,6 +107,11 @@ export default function Board({
                 selectedCell?.row === rowIndex && selectedCell?.col === colIndex
               }
               isHighlighted={highlightedCells.has(`${rowIndex},${colIndex}`)}
+              isSameNumber={sameNumberCells.has(`${rowIndex},${colIndex}`)}
+              isShaking={
+                shakingCell?.row === rowIndex && shakingCell?.col === colIndex
+              }
+              highlightedNumber={numberToHighlight}
               onClick={() => onCellClick(rowIndex, colIndex)}
             />
           ))}
